@@ -58,7 +58,7 @@ code{font-size:13px;background:var(--code);padding:1px 4px;border-radius:4px}
 .qn{text-align:center;font-size:calc(var(--c)*.9);line-height:calc(var(--c)*1.45)}
 .tx{padding-left:4px;line-height:calc(var(--c)*1.45);font-size:calc(var(--c)*.9)}
 .tx i{display:inline-block;font-style:normal;text-align:center;overflow:visible}
-.tx i.h{text-align:left}.tx i.h b{font-weight:inherit;display:inline-block;width:1em;margin-left:-.28em;text-align:center}
+.tx i.h{text-align:left}.tx i.lb{text-align:left}.tx i.lb b{font-weight:inherit;display:inline-block;transform-origin:left center;white-space:nowrap}.tx i.h b{font-weight:inherit;display:inline-block;width:1em;margin-left:-.28em;text-align:center}
 .r.lim{border-bottom:2.5px solid var(--rule)}
 .empty{color:var(--sub);padding:40px 0}
 @media(max-width:860px){main{grid-template-columns:minmax(0,1fr)}.ed{position:static}textarea{min-height:220px}}
@@ -91,7 +91,7 @@ code{font-size:13px;background:var(--code);padding:1px 4px;border-radius:4px}
 <ul>
 <li>中文字算 1 格，標點、半形數字和英文算半格。</li>
 <li><code>一、</code>開頭的行：「一、」寫在題號欄，後面的字從答題欄開始。</li>
-<li><code>(一)</code> <code>1.</code> <code>(1)</code> 開頭的行從答題欄最左邊寫，續行對齊標號後第一個字。</li>
+<li><code>(一)</code> <code>1.</code> <code>(1)</code> 開頭的行從答題欄最左邊寫，標號只占一格，續行對齊標號後第一個字。</li>
 <li>標號行後面接的一般段落，整段空兩格；<code>綜上所述</code>開頭的段落回到最左邊。</li>
 <li>名詞解釋：<code>1、特別休假</code>單獨一行當題目，「1、」和名詞直寫在題號欄；空一行隔開下一題；超過 8 行會標紅。</li>
 <li>段首想空格，就在行首打全形空白。</li>
@@ -134,15 +134,15 @@ const t=$('t'),n=$('n'),nv=$('nv'),pages=$('pages'),st=$('st'),qs=$('qs');
 let mode='e';
 const store={get(k){try{return localStorage.getItem(k)}catch(e){return null}},set(k,v){try{localStorage.setItem(k,v)}catch(e){}}};
 const esc=s=>s.replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-const wc=ch=>(HALF.includes(ch)||ch.charCodeAt(0)<128)?0.5:1;
+const wc=ch=>typeof ch==='object'?1:(HALF.includes(ch)||ch.charCodeAt(0)<128)?0.5:1;
 const ws=s=>[...s].reduce((a,c)=>a+wc(c),0);
 
-function wrap(text,first,cont,N){
+function wrap(text,first,cont,N,lb){
   const out=[];let cur=[],w=first,ind=first;
-  const chars=[...text];
+  const chars=lb?[{lb},...text]:[...text];
   for(let i=0;i<chars.length;i++){
     const ch=chars[i],cw=wc(ch);
-    if(cur.length&&w+cw>N+1e-9&&!CLOSE.includes(ch)){out.push({ind,ch:cur});cur=[];w=cont;ind=cont}
+    if(cur.length&&w+cw>N+1e-9&&!(typeof ch==='string'&&CLOSE.includes(ch))){out.push({ind,ch:cur});cur=[];w=cont;ind=cont}
     cur.push(ch);w+=cw;
   }
   if(cur.length||!out.length)out.push({ind,ch:cur});
@@ -160,14 +160,14 @@ function layout(src,N){
   const startQ=(label,term)=>{q={label,term,start:rows.length,rows:0};qlist.push(q)};
   for(const raw of lines){
     if(!raw.trim()){rows.push({qn:'',segs:[{ind:0,ch:[]}]});continue}
-    let m,first=0,cont=0,text=raw,qn='';
+    let m,first=0,cont=0,text=raw,qn='',lb='';
     if(mode==='n'&&(m=raw.match(reTerm))){startQ(m[1],m[2]);ctx=0;continue}
     if(mode==='e'&&(m=raw.match(reQ))){qn=m[1];text=m[2];ctx=0;startQ(m[1].replace('、',''),'')}
-    else if(mode==='e'&&(m=raw.match(reL))){cont=ws(m[1]);ctx=2}
+    else if(mode==='e'&&(m=raw.match(reL))){if(/^[（(]/.test(m[1])){lb=m[1];text=m[2];cont=1}else cont=ws(m[1]);ctx=2}
     else if(mode==='e'&&reEnd.test(raw.trim())){ctx=0;text=raw.trim()}
     else if(mode==='e'&&ctx){first=ctx;cont=ctx;text=raw.replace(/^[\s　]+/,'')}
     if(!q)startQ(mode==='n'?'':'一','');
-    const segs=wrap(text,first,cont,N);
+    const segs=wrap(text,first,cont,N,lb);
     segs.forEach((s,i)=>rows.push({qn:i===0?qn:'',segs:[s],q}));
   }
   for(const q2 of qlist){
@@ -211,13 +211,15 @@ function render(){
     for(let i=0;i<PER;i++){
       const r=rows[p*PER+i];let qn='',tx='',lim='';
       if(r){qn=esc(r.qn);const s=r.segs[0];
-        tx=(s.ind?'<i style="width:calc(var(--c)*'+s.ind+')"></i>':'')+s.ch.map(ch=>(HALF.includes(ch)&&ch.charCodeAt(0)>=128)?'<i class="h" style="width:calc(var(--c)*.5)"><b>'+esc(ch)+'</b></i>':'<i style="width:calc(var(--c)*'+wc(ch)+')">'+esc(ch)+'</i>').join('');
+        tx=(s.ind?'<i style="width:calc(var(--c)*'+s.ind+')"></i>':'')+s.ch.map(ch=>typeof ch==='object'?'<i class="lb" style="width:var(--c)"><b>'+esc(ch.lb)+'</b></i>':(HALF.includes(ch)&&ch.charCodeAt(0)>=128)?'<i class="h" style="width:calc(var(--c)*.5)"><b>'+esc(ch)+'</b></i>':'<i style="width:calc(var(--c)*'+wc(ch)+')">'+esc(ch)+'</i>').join('');
         if(r.lim)lim=' lim'}
       h+='<div class="r'+lim+'"><div></div><div class="qn">'+qn+'</div><div class="tx">'+tx+'</div><div></div></div>';
     }
     h+='</div></div>';
   }
   pages.innerHTML=h;
+  const cw=parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--c'))||22;
+  pages.querySelectorAll('.lb b').forEach(b=>{const w=b.getBoundingClientRect().width;if(w>cw)b.style.transform='scaleX('+(cw/w).toFixed(3)+')'});
 }
 
 function setMode(m){
