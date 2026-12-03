@@ -1,0 +1,239 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>國考答案紙排版</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=LXGW+WenKai+TC&family=Noto+Sans+TC:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE: 安靜、像考場桌面，工具本身就是主角
+   IDEA: 國考申論答案紙，藍筆寫在米白紙上
+   PICTURE: 一頁頁真實比例的答案紙，22 行紅格線
+   COLOUR and TYPE: 米白紙、紅褐格線、藍墨水；手寫體霞鶩文楷，介面用思源黑體
+   LAYOUT: 左邊貼擬答與設定，右邊答案紙；手機上下堆疊 */
+:root{color-scheme:light dark;--bg:#e8e3d6;--panel:#f6f3ea;--ink:#22201b;--sub:#615b4e;--line:#d3ccba;--blue:#1f3a8a;--onblue:#fff;--field:#fff;--code:#ece6d6;--warn:#b3261e;--paper:#fbf8ef;--rule:#c26a5c;--pen:#1c2f7a;--c:22px;--n:19}
+@media(prefers-color-scheme:dark){:root:not([data-theme=light]){--bg:#1a1814;--panel:#24211b;--ink:#ece7da;--sub:#a9a191;--line:#3a352c;--blue:#9db4ff;--onblue:#10183a;--field:#1d1b16;--code:#2f2b23;--warn:#ff8a80}}
+:root[data-theme=dark]{--bg:#1a1814;--panel:#24211b;--ink:#ece7da;--sub:#a9a191;--line:#3a352c;--blue:#9db4ff;--onblue:#10183a;--field:#1d1b16;--code:#2f2b23;--warn:#ff8a80}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "Noto Sans TC",system-ui,sans-serif;overflow-x:clip}
+header{padding:24px max(4vw,16px) 8px}
+h1{font-size:clamp(26px,3.2vw,36px);line-height:1.1;margin:0 0 6px;font-weight:700;text-wrap:balance}
+header p{margin:0;color:var(--sub);font-size:15px;max-width:62ch}
+main{display:grid;grid-template-columns:minmax(0,400px) minmax(0,1fr);gap:24px;padding:16px max(4vw,16px) 48px;align-items:start}
+.ed{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:16px;position:sticky;top:12px}
+.seg{display:flex;border:1px solid var(--line);border-radius:8px;overflow:hidden;margin-bottom:12px}
+.seg button{flex:1;border:0;background:transparent;color:var(--ink);font:inherit;font-size:15px;padding:10px;min-height:44px;cursor:pointer}
+.seg button[aria-pressed=true]{background:var(--blue);color:var(--onblue);font-weight:500}
+label{font-size:14px;color:var(--sub);display:block;margin-bottom:4px}
+textarea{width:100%;min-height:340px;resize:vertical;font:16px/1.7 "LXGW WenKai TC","Noto Sans TC",serif;color:var(--ink);background:var(--field);border:1px solid var(--line);border-radius:8px;padding:10px 12px}
+textarea:focus,button:focus-visible,input:focus-visible{outline:2px solid var(--blue);outline-offset:2px}
+.row2{display:flex;gap:12px;align-items:center;margin:12px 0}
+.row2 input[type=range]{flex:1;accent-color:var(--blue);min-height:44px}
+.row2 output{font-weight:500;min-width:3.5em;text-align:right}
+.btns{display:flex;gap:8px;flex-wrap:wrap}
+.btns button{font:inherit;font-size:14px;padding:8px 14px;min-height:44px;border:1px solid var(--line);background:transparent;color:var(--ink);border-radius:8px;cursor:pointer}
+.btns button:hover{border-color:var(--sub)}
+details{margin-top:12px;font-size:14px;color:var(--sub)}
+details summary{cursor:pointer;min-height:32px}
+details ul{margin:6px 0 0;padding-left:1.2em}details li{margin:3px 0}
+code{font-size:13px;background:var(--code);padding:1px 4px;border-radius:4px}
+.stat{display:flex;flex-wrap:wrap;gap:6px 18px;align-items:baseline;margin:0 0 14px}
+.stat b{font-size:clamp(28px,4vw,40px);font-weight:700;line-height:1;color:var(--blue);white-space:nowrap}
+.stat span{color:var(--sub);font-size:15px}
+.qs{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 16px;padding:0;list-style:none}
+.qs li{font-size:14px;border:1px solid var(--line);border-radius:6px;padding:3px 10px;background:var(--panel);white-space:nowrap}
+.qs li.over{border-color:var(--warn);color:var(--warn)}
+.pages{display:flex;flex-direction:column;gap:22px}
+.pg h2{font-size:14px;font-weight:500;color:var(--sub);margin:0 0 6px}
+.sheet{display:inline-block;background:var(--paper);border:1.5px solid var(--rule);font-family:"LXGW WenKai TC","Noto Serif TC",serif;color:var(--pen);box-shadow:0 1px 0 rgba(0,0,0,.06),0 8px 24px -14px rgba(0,0,0,.35)}
+.r{display:grid;grid-template-columns:calc(var(--c)*1.2) calc(var(--c)*1.9) calc(var(--c)*var(--n) + 8px) calc(var(--c)*.5);height:calc(var(--c)*1.45);border-bottom:1px solid var(--rule)}
+.r>div{border-right:1px solid var(--rule);overflow:visible;white-space:nowrap}
+.r>div:last-child{border-right:0}
+.hd{height:auto;font-family:"Noto Sans TC",sans-serif;color:var(--rule);font-size:calc(var(--c)*.48)}
+.hd>div{padding:3px 0;text-align:center;overflow:hidden}
+.hd>div:nth-child(3){text-align:left;padding-left:6px}
+.qn{text-align:center;font-size:calc(var(--c)*.9);line-height:calc(var(--c)*1.45)}
+.tx{padding-left:4px;line-height:calc(var(--c)*1.45);font-size:calc(var(--c)*.9)}
+.tx i{display:inline-block;font-style:normal;text-align:center;overflow:visible}
+.tx i.h{text-align:left}.tx i.h b{font-weight:inherit;display:inline-block;width:1em;margin-left:-.28em;text-align:center}
+.r.lim{border-bottom:2.5px solid var(--rule)}
+.empty{color:var(--sub);padding:40px 0}
+@media(max-width:860px){main{grid-template-columns:minmax(0,1fr)}.ed{position:static}textarea{min-height:220px}}
+@media(prefers-reduced-motion:no-preference){.sheet{animation:in .25s ease-out}@keyframes in{from{opacity:.4;transform:translateY(4px)}}}
+</style>
+</head>
+<body>
+<header>
+<h1>國考答案紙排版</h1>
+</header>
+<main>
+<section class="ed" aria-label="輸入擬答">
+<div class="seg" role="group" aria-label="題型">
+<button id="mE" aria-pressed="true">申論題</button>
+<button id="mN" aria-pressed="false">名詞解釋</button>
+</div>
+<label for="t">擬答（一個段落或一個標號占一行）</label>
+<textarea id="t" spellcheck="false"></textarea>
+<div class="row2">
+<label for="n" style="margin:0;white-space:nowrap">每行格數</label>
+<input id="n" type="range" min="14" max="28" step="1" value="19">
+<output id="nv">19 格</output>
+</div>
+<div class="btns">
+<button id="ex">載入範例</button>
+<button id="cl">清空</button>
+</div>
+<details>
+<summary>排版規則</summary>
+<ul>
+<li>中文字算 1 格，標點、半形數字和英文算半格。</li>
+<li><code>一、</code>開頭的行：「一、」寫在題號欄，後面的字從答題欄開始。</li>
+<li><code>(一)</code> <code>1.</code> <code>(1)</code> 開頭的行從答題欄最左邊寫，續行對齊標號後第一個字。</li>
+<li>標號行後面接的一般段落，整段空兩格；<code>綜上所述</code>開頭的段落回到最左邊。</li>
+<li>名詞解釋：<code>1、特別休假</code>單獨一行當題目，「1、」和名詞直寫在題號欄；空一行隔開下一題；超過 8 行會標紅。</li>
+<li>段首想空格，就在行首打全形空白。</li>
+</ul>
+</details>
+</section>
+<section aria-label="答案紙">
+<div class="stat" id="st"></div>
+<ul class="qs" id="qs"></ul>
+<div class="pages" id="pages"></div>
+</section>
+</main>
+<script>
+{
+const PER=22, HALF="，、。；：？！「」『』（）《》〈〉．·…—,.;:!?()[]";
+const CLOSE="，、。；：？！」』）》〉．,.;:!?)]";
+const CN="一二三四五六七八九十";
+const SAMPLE_E=`一、警察用槍涉及人民生命、身體之重大法益，警械使用條例對使用時機設有嚴格規範，茲分述如下：
+(一)使用槍械之時機（第4條第1項）：
+1.為避免非常變故，維持社會治安時。
+2.騷動行為足以擾亂社會治安時。
+3.依法應逮捕、拘禁之人拒捕、脫逃，或他人助其拒捕、脫逃時。
+4.警察人員所防衛之土地、建築物、工作物、車、船、航空器或他人之生命、身體、自由、財產遭受危害或脅迫時。
+5.警察人員之生命、身體、自由、裝備遭受強暴或脅迫，或有事實足認有受危害之虞時。
+6.持有兇器有滋事之虞者，已受警察人員告誡拋棄，仍不聽從時。
+7.有第3條第1款、第2款之情形，非使用警刀、槍械不足以制止時。
+(二)逕行射擊（第4條第4項）：
+認犯罪嫌疑人或行為人有下列情形之一，將危及警察人員或他人生命或身體時，得使用槍械逕行射擊：
+1.以致命性武器、危險物品或交通工具等攻擊、傷害、挾持、脅迫警察人員或他人時。
+2.有事實足認持有致命性武器或危險物品意圖攻擊警察人員或他人時。
+3.意圖奪取警察人員配槍或其他可能致人傷亡之裝備機具時。
+4.其他危害警察人員或他人生命或身體，情況急迫時。
+(三)使用原則（第6條）：
+警察人員應基於急迫需要，合理使用槍械，不得逾越必要程度。
+綜上所述，用槍時機雖經修法明確化，員警仍應依比例原則審慎判斷，兼顧人權保障與執勤安全。`;
+const SAMPLE_N=`1、特殊功績
+　依警察人員人事條例第20條，警察人員具有特殊功績者，應予陞職，經警政署公開審議。依警察人員陞遷辦法第14條，指具下列事蹟之一並居首功者：一、維護元首安全或執行特定警衛，對意外事故，冒生命危險，處置得宜，化險為夷。二、主動破獲內亂、外患組織，並捕獲要犯。三、冒生命危險，捕獲重要案犯，消弭禍患。四、其他對國家社會具有卓著功績之特殊貢獻。官階未達職務最低官階者，晉階以一階為限。`;
+const $=id=>document.getElementById(id);
+const t=$('t'),n=$('n'),nv=$('nv'),pages=$('pages'),st=$('st'),qs=$('qs');
+let mode='e';
+const store={get(k){try{return localStorage.getItem(k)}catch(e){return null}},set(k,v){try{localStorage.setItem(k,v)}catch(e){}}};
+const esc=s=>s.replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const wc=ch=>(HALF.includes(ch)||ch.charCodeAt(0)<128)?0.5:1;
+const ws=s=>[...s].reduce((a,c)=>a+wc(c),0);
+
+function wrap(text,first,cont,N){
+  const out=[];let cur=[],w=first,ind=first;
+  const chars=[...text];
+  for(let i=0;i<chars.length;i++){
+    const ch=chars[i],cw=wc(ch);
+    if(cur.length&&w+cw>N+1e-9&&!CLOSE.includes(ch)){out.push({ind,ch:cur});cur=[];w=cont;ind=cont}
+    cur.push(ch);w+=cw;
+  }
+  if(cur.length||!out.length)out.push({ind,ch:cur});
+  return out;
+}
+
+const reQ=new RegExp('^(['+CN+']+、)(.*)$');
+const reL=new RegExp('^((?:[（(]['+CN+']+[)）])|(?:[（(]\\d+[)）])|(?:\\d+[.．]))(.*)$');
+const reTerm=/^((?:\d+|[一二三四五六七八九十]+)[、.．])\s*([^，。；：:、\s]{1,12})\s*[：:]?\s*$/;
+const reEnd=/^(綜上|綜合|總之|結論|結語|據上)/;
+
+function layout(src,N){
+  const rows=[],qlist=[];let ctx=0,q=null;
+  const lines=src.replace(/\r/g,'').split('\n').map(s=>s.replace(/[ \t]+$/,''));
+  const startQ=(label,term)=>{q={label,term,start:rows.length,rows:0};qlist.push(q)};
+  for(const raw of lines){
+    if(!raw.trim()){rows.push({qn:'',segs:[{ind:0,ch:[]}]});continue}
+    let m,first=0,cont=0,text=raw,qn='';
+    if(mode==='n'&&(m=raw.match(reTerm))){startQ(m[1],m[2]);ctx=0;continue}
+    if(mode==='e'&&(m=raw.match(reQ))){qn=m[1];text=m[2];ctx=0;startQ(m[1].replace('、',''),'')}
+    else if(mode==='e'&&(m=raw.match(reL))){cont=ws(m[1]);ctx=2}
+    else if(mode==='e'&&reEnd.test(raw.trim())){ctx=0;text=raw.trim()}
+    else if(mode==='e'&&ctx){first=ctx;cont=ctx;text=raw.replace(/^[\s　]+/,'')}
+    if(!q)startQ(mode==='n'?'':'一','');
+    const segs=wrap(text,first,cont,N);
+    segs.forEach((s,i)=>rows.push({qn:i===0?qn:'',segs:[s],q}));
+  }
+  for(const q2 of qlist){
+    const own=rows.filter(r=>r.q===q2);q2.rows=own.length;
+    if(mode==='n'&&own.length){
+      const idx=rows.indexOf(own[0]);const col=[q2.label,...q2.term];
+      col.forEach((c,i)=>{if(rows[idx+i])rows[idx+i].qn=c});
+      if(own.length>=8)own[7].lim=true;
+    }
+  }
+  return {rows,qlist};
+}
+
+function cellSize(N){
+  const host=pages.parentElement.clientWidth||600;
+  const fit=(host-4)/(N+4.2);
+  return Math.max(11,Math.min(24,Math.floor(fit)));
+}
+
+function render(){
+  const N=+n.value;nv.textContent=N+' 格';
+  const c=cellSize(N);
+  document.documentElement.style.setProperty('--c',c+'px');
+  document.documentElement.style.setProperty('--n',N);
+  store.set('sheet-text-'+mode,t.value);store.set('sheet-n-'+mode,N);
+  const {rows,qlist}=layout(t.value,N);
+  let used=rows.length;while(used&&!rows[used-1].segs[0].ch.length&&!rows[used-1].qn)used--;
+  if(!used){pages.innerHTML='<p class="empty">左邊貼上擬答，這裡就會出現答案紙。</p>';st.innerHTML='';qs.innerHTML='';return}
+  const P=Math.ceil(used/PER),left=P*PER-used;
+  let note='';
+  if(mode==='e'){note=used<33?'少於 1.5 頁':used<=44?'落在 1.5～2 頁':'超過 2 頁'}
+  else{const over=qlist.filter(x=>x.rows>8).length;note=over?over+' 題超過 8 行':'每題都在 8 行內'}
+  st.innerHTML='<b>'+used+' 行</b><span>共 '+P+' 頁 · 最後一頁剩 '+left+' 行 · '+note+'</span>';
+  qs.innerHTML=mode==='e'?'':qlist.filter(x=>x.rows).map(x=>{
+    const name=mode==='n'?(x.label+x.term):(x.label?x.label+'、':'');
+    const bad=mode==='n'&&x.rows>8;
+    return '<li class="'+(bad?'over':'')+'">'+esc(name)+' '+x.rows+' 行'+(bad?'（多 '+(x.rows-8)+' 行）':'')+'</li>'}).join('');
+  let h='';
+  for(let p=0;p<P;p++){
+    h+='<div class="pg"><h2>第 '+(p+1)+' 頁</h2><div class="sheet"><div class="r hd"><div>分數</div><div>題號</div><div>（作答請從本頁第1行開始書寫）</div><div></div></div>';
+    for(let i=0;i<PER;i++){
+      const r=rows[p*PER+i];let qn='',tx='',lim='';
+      if(r){qn=esc(r.qn);const s=r.segs[0];
+        tx=(s.ind?'<i style="width:calc(var(--c)*'+s.ind+')"></i>':'')+s.ch.map(ch=>(HALF.includes(ch)&&ch.charCodeAt(0)>=128)?'<i class="h" style="width:calc(var(--c)*.5)"><b>'+esc(ch)+'</b></i>':'<i style="width:calc(var(--c)*'+wc(ch)+')">'+esc(ch)+'</i>').join('');
+        if(r.lim)lim=' lim'}
+      h+='<div class="r'+lim+'"><div></div><div class="qn">'+qn+'</div><div class="tx">'+tx+'</div><div></div></div>';
+    }
+    h+='</div></div>';
+  }
+  pages.innerHTML=h;
+}
+
+function setMode(m){
+  mode=m;$('mE').setAttribute('aria-pressed',m==='e');$('mN').setAttribute('aria-pressed',m==='n');
+  const saved=store.get('sheet-text-'+m);t.value=saved!==null?saved:(m==='e'?SAMPLE_E:SAMPLE_N);
+  n.value=store.get('sheet-n-'+m)||(m==='e'?19:22);render();
+}
+$('mE').addEventListener('click',()=>setMode('e'));
+$('mN').addEventListener('click',()=>setMode('n'));
+$('ex').addEventListener('click',()=>{t.value=mode==='e'?SAMPLE_E:SAMPLE_N;render()});
+$('cl').addEventListener('click',()=>{t.value='';render();t.focus()});
+let timer;t.addEventListener('input',()=>{clearTimeout(timer);timer=setTimeout(render,120)});
+n.addEventListener('input',render);
+let lastW=0;const ro=new ResizeObserver(en=>{const w=Math.round(en[0].contentRect.width);if(w!==lastW){lastW=w;render()}});ro.observe(pages.parentElement);
+setMode('e');
+}
+</script>
+</body>
+</html>
