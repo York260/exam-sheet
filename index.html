@@ -92,7 +92,7 @@ code{font-size:13px;background:var(--code);padding:1px 4px;border-radius:4px}
 <li>中文字算 1 格，標點、半形數字和英文算半格。</li>
 <li><code>一、</code>開頭的行：「一、」寫在題號欄，後面的字從答題欄開始。</li>
 <li><code>(一)</code> <code>1.</code> <code>(1)</code> 開頭的行從答題欄最左邊寫，標號只占一格，續行對齊標號後第一個字。</li>
-<li>標號行後面接的一般段落，整段空兩格；<code>綜上所述</code>開頭的段落回到最左邊。</li>
+<li>標號行後面接的一般段落，整段對齊標號後第一個字；<code>綜上所述</code>開頭的段落回到最左邊。</li>
 <li>名詞解釋：<code>1、特別休假</code>單獨一行當題目，「1、」和名詞直寫在題號欄；空一行隔開下一題；超過 8 行會標紅。</li>
 <li>段首想空格，就在行首打全形空白。</li>
 </ul>
@@ -163,7 +163,7 @@ function layout(src,N){
     let m,first=0,cont=0,text=raw,qn='',lb='';
     if(mode==='n'&&(m=raw.match(reTerm))){startQ(m[1],m[2]);ctx=0;continue}
     if(mode==='e'&&(m=raw.match(reQ))){qn=m[1];text=m[2];ctx=0;startQ(m[1].replace('、',''),'')}
-    else if(mode==='e'&&(m=raw.match(reL))){if(/^[（(]/.test(m[1])){lb=m[1];text=m[2];cont=1}else cont=ws(m[1]);ctx=2}
+    else if(mode==='e'&&(m=raw.match(reL))){if(/^[（(]/.test(m[1])){lb=m[1];text=m[2];cont=1}else cont=ws(m[1]);ctx=cont}
     else if(mode==='e'&&reEnd.test(raw.trim())){ctx=0;text=raw.trim()}
     else if(mode==='e'&&ctx){first=ctx;cont=ctx;text=raw.replace(/^[\s　]+/,'')}
     if(!q)startQ(mode==='n'?'':'一','');
