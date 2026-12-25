@@ -36,6 +36,14 @@ textarea:focus,button:focus-visible,input:focus-visible{outline:2px solid var(--
 .btns{display:flex;gap:8px;flex-wrap:wrap}
 .btns button{font:inherit;font-size:14px;padding:8px 14px;min-height:44px;border:1px solid var(--line);background:transparent;color:var(--ink);border-radius:8px;cursor:pointer}
 .btns button:hover{border-color:var(--sub)}
+.btns button.pri{background:var(--blue);color:var(--onblue);border-color:var(--blue);font-weight:500;flex-basis:100%}
+.hl{list-style:none;margin:8px 0 0;padding:0;display:flex;flex-direction:column;gap:6px;max-height:320px;overflow-y:auto}
+.hl li{border:1px solid var(--line);border-radius:8px;padding:8px 10px;background:var(--field);display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 8px;align-items:center}
+.hl .m{font-size:12px;color:var(--sub);white-space:nowrap}
+.hl .p{font-size:14px;color:var(--ink);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;grid-column:1}
+.hl .a{grid-row:1/3;grid-column:2;display:flex;gap:4px}
+.hl .a button{font:inherit;font-size:13px;padding:6px 10px;min-height:36px;border:1px solid var(--line);background:transparent;color:var(--ink);border-radius:6px;cursor:pointer}
+.hl .e{color:var(--sub);font-size:14px;padding:4px 0}
 details{margin-top:12px;font-size:14px;color:var(--sub)}
 details summary{cursor:pointer;min-height:32px}
 details ul{margin:6px 0 0;padding-left:1.2em}details li{margin:3px 0}
@@ -84,9 +92,15 @@ code{font-size:13px;background:var(--code);padding:1px 4px;border-radius:4px}
 <output id="nv">19 格</output>
 </div>
 <div class="btns">
+<button id="cp" class="pri">一鍵複製（附排版結果）</button>
+<button id="sv">存入歷史</button>
 <button id="ex">載入範例</button>
 <button id="cl">清空</button>
 </div>
+<details id="hi">
+<summary>歷史紀錄（<span id="hc">0</span>）</summary>
+<ul class="hl" id="hl"></ul>
+</details>
 <details>
 <summary>排版規則</summary>
 <ul>
@@ -189,6 +203,7 @@ function cellSize(N){
   return Math.max(11,Math.min(24,Math.floor(fit)));
 }
 
+let LAST=null;
 function render(){
   const N=+n.value;nv.textContent=N+' 格';
   const c=cellSize(N);
@@ -197,7 +212,7 @@ function render(){
   store.set('sheet-text-'+mode,t.value);store.set('sheet-n-'+mode,N);
   const {rows,qlist}=layout(t.value,N);
   let used=rows.length;while(used&&!rows[used-1].segs[0].ch.length&&!rows[used-1].qn)used--;
-  if(!used){pages.innerHTML='<p class="empty">左邊貼上擬答，這裡就會出現答案紙。</p>';st.innerHTML='';qs.innerHTML='';return}
+  if(!used){LAST=null;pages.innerHTML='<p class="empty">左邊貼上擬答，這裡就會出現答案紙。</p>';st.innerHTML='';qs.innerHTML='';return}
   const P=Math.ceil(used/PER),left=P*PER-used;
   let note='';
   if(mode==='e'){note=used<33?'少於 1.5 頁':used<=44?'落在 1.5～2 頁':'超過 2 頁'}
@@ -220,6 +235,7 @@ function render(){
     h+='</div></div>';
   }
   pages.innerHTML=h;
+  LAST={rows,used,P,left,note,N};
   const cw=parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--c'))||22;
   pages.querySelectorAll('.lb b').forEach(b=>{const w=b.getBoundingClientRect().width;if(w>cw)b.style.transform='scaleX('+(cw/w).toFixed(3)+')'});
 }
@@ -236,6 +252,51 @@ $('cl').addEventListener('click',()=>{t.value='';render();t.focus()});
 let timer;t.addEventListener('input',()=>{clearTimeout(timer);timer=setTimeout(render,120)});
 n.addEventListener('input',render);
 let lastW=0;const ro=new ResizeObserver(en=>{const w=Math.round(en[0].contentRect.width);if(w!==lastW){lastW=w;render()}});ro.observe(pages.parentElement);
+
+const HK='sheet-history';
+const hload=()=>{try{return JSON.parse(store.get(HK)||'[]')}catch(e){return[]}};
+const hsave=a=>store.set(HK,JSON.stringify(a.slice(0,30)));
+function hrender(){
+  const a=hload();$('hc').textContent=a.length;
+  $('hl').innerHTML=a.length?a.map((x,i)=>{const d=new Date(x.t);const ts=(d.getMonth()+1)+'/'+d.getDate()+' '+String(d.getHours()).padStart(2,'0')+':'+String(d.getMinutes()).padStart(2,'0');
+    const pv=x.text.replace(/\s+/g,' ').trim().slice(0,40);
+    return '<li><span class="m">'+ts+' · '+(x.mode==='n'?'名詞解釋':'申論題')+' · '+x.lines+' 行</span><span class="p">'+esc(pv)+'</span><span class="a"><button data-ld="'+i+'">載入</button><button data-rm="'+i+'" aria-label="刪除">刪除</button></span></li>'}).join(''):'<li class="e" style="display:block;border:0;background:none">還沒有紀錄。按「存入歷史」或「一鍵複製」就會存一筆。</li>';
+}
+function hadd(){
+  if(!t.value.trim())return false;
+  const a=hload();
+  if(a[0]&&a[0].text===t.value&&a[0].mode===mode)return true;
+  a.unshift({t:Date.now(),mode,n:+n.value,text:t.value,lines:LAST?LAST.used:0});hsave(a);hrender();return true;
+}
+$('hl').addEventListener('click',e=>{
+  const b=e.target.closest('button');if(!b)return;const a=hload();
+  if(b.dataset.ld!==undefined){const x=a[+b.dataset.ld];if(!x)return;setMode(x.mode);t.value=x.text;n.value=x.n;render();window.scrollTo({top:0,behavior:'smooth'})}
+  if(b.dataset.rm!==undefined){a.splice(+b.dataset.rm,1);hsave(a);hrender()}
+});
+function flash(b,msg){const o=b.dataset.o||b.textContent;b.dataset.o=o;b.textContent=msg;clearTimeout(b._t);b._t=setTimeout(()=>{b.textContent=o},1800)}
+$('sv').addEventListener('click',e=>{render();flash(e.currentTarget,hadd()?'已存入 ✓':'沒有內容')});
+function report(){
+  if(!LAST)return '';
+  const L=LAST;let o='【國考答案紙排版】'+(mode==='n'?'名詞解釋':'申論題')+'｜每行 '+L.N+' 格｜共 '+L.used+' 行，'+L.P+' 頁（最後一頁剩 '+L.left+' 行）｜'+L.note+'\n';
+  for(let i=0;i<L.used;i++){
+    if(i%PER===0)o+='── 第 '+(i/PER+1)+' 頁 ──\n';
+    const r=L.rows[i],sg=r.segs[0];
+    const tx=' '.repeat(0)+'　'.repeat(Math.round(sg.ind))+sg.ch.map(c=>typeof c==='object'?c.lb:c).join('');
+    o+=String(i+1).padStart(2,'0')+'｜'+(r.qn||'　').padEnd(2,'　')+'｜'+tx+'\n';
+  }
+  return o+'── 原文 ──\n'+t.value.trim()+'\n';
+}
+$('cp').addEventListener('click',async e=>{
+  render();const b=e.currentTarget,txt=report();
+  if(!txt){flash(b,'沒有內容可複製');return}
+  let ok=false;
+  try{await navigator.clipboard.writeText(txt);ok=true}catch(err){
+    const ta=document.createElement('textarea');ta.value=txt;ta.style.position='absolute';ta.style.left='-9999px';document.body.appendChild(ta);ta.select();
+    try{ok=document.execCommand('copy')}catch(e2){}ta.remove();
+  }
+  hadd();flash(b,ok?'已複製 ✓ 貼給 Claude 就能反饋':'複製失敗，請手動選取');
+});
+hrender();
 setMode('e');
 }
 </script>
