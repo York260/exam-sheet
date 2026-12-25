@@ -43,6 +43,14 @@ textarea:focus,button:focus-visible,input:focus-visible{outline:2px solid var(--
 .hl .p{font-size:14px;color:var(--ink);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;grid-column:1}
 .hl .a{grid-row:1/3;grid-column:2;display:flex;gap:4px}
 .hl .a button{font:inherit;font-size:13px;padding:6px 10px;min-height:36px;border:1px solid var(--line);background:transparent;color:var(--ink);border-radius:6px;cursor:pointer}
+.dlg{position:fixed;inset:0;background:rgba(20,16,10,.45);display:flex;align-items:center;justify-content:center;padding:16px;z-index:10}.dlg[hidden]{display:none}
+.dbox{background:var(--panel);color:var(--ink);border-radius:12px;padding:20px;max-width:380px;width:100%;box-shadow:0 12px 40px rgba(0,0,0,.3)}
+.dbox h2{margin:0 0 8px;font-size:19px;color:var(--warn)}.dbox p{margin:0 0 16px;font-size:15px}
+.dbtn{display:flex;flex-direction:column;gap:8px}.dbtn button{font:inherit;font-size:15px;min-height:44px;border-radius:8px;border:1px solid var(--line);background:transparent;color:var(--ink);cursor:pointer}.dbtn button.pri{background:var(--blue);color:var(--onblue);border-color:var(--blue);font-weight:500}
+.hn{margin:6px 0 0;font-size:13px;color:var(--sub)}
+.bd{display:inline-block;font-size:12px;padding:1px 7px;border-radius:999px;margin-right:6px;font-weight:500}
+.bd.todo{background:#fde2df;color:#9f1d14}.bd.done{background:#dcf1e1;color:#1d6b35}
+.hl li.todo{border-color:#e7a29b}
 .hl .e{color:var(--sub);font-size:14px;padding:4px 0}
 details{margin-top:12px;font-size:14px;color:var(--sub)}
 details summary{cursor:pointer;min-height:32px}
@@ -92,13 +100,13 @@ code{font-size:13px;background:var(--code);padding:1px 4px;border-radius:4px}
 <output id="nv">19 格</output>
 </div>
 <div class="btns">
-<button id="cp" class="pri">一鍵複製（附排版結果）</button>
-<button id="sv">存入歷史</button>
+<button id="cp" class="pri">一鍵複製（標記已反饋）</button>
 <button id="ex">載入範例</button>
 <button id="cl">清空</button>
 </div>
 <details id="hi">
 <summary>歷史紀錄（<span id="hc">0</span>）</summary>
+<p class="hn">修改過的擬答會自動存進來；按「一鍵複製」貼回筆記後才算已反饋。沒改過的內容不會存。</p>
 <ul class="hl" id="hl"></ul>
 </details>
 <details>
@@ -119,6 +127,17 @@ code{font-size:13px;background:var(--code);padding:1px 4px;border-radius:4px}
 <div class="pages" id="pages"></div>
 </section>
 </main>
+<div id="dlg" class="dlg" hidden role="dialog" aria-modal="true" aria-labelledby="dlgT">
+<div class="dbox">
+<h2 id="dlgT">還沒反饋回筆記</h2>
+<p id="dlgP">確定要清空嗎？</p>
+<div class="dbtn">
+<button id="dCp" class="pri">複製並清空</button>
+<button id="dGo">直接清空</button>
+<button id="dNo">取消</button>
+</div>
+</div>
+</div>
 <footer class="wm">小佑工作室 Yorkky Lab</footer>
 <script>
 {
@@ -240,61 +259,86 @@ function render(){
   pages.querySelectorAll('.lb b').forEach(b=>{const w=b.getBoundingClientRect().width;if(w>cw)b.style.transform='scaleX('+(cw/w).toFixed(3)+')'});
 }
 
-function setMode(m){
-  mode=m;$('mE').setAttribute('aria-pressed',m==='e');$('mN').setAttribute('aria-pressed',m==='n');
-  const saved=store.get('sheet-text-'+m);t.value=saved!==null?saved:(m==='e'?SAMPLE_E:SAMPLE_N);
-  n.value=store.get('sheet-n-'+m)||(m==='e'?19:22);render();
-}
-$('mE').addEventListener('click',()=>setMode('e'));
-$('mN').addEventListener('click',()=>setMode('n'));
-$('ex').addEventListener('click',()=>{t.value=mode==='e'?SAMPLE_E:SAMPLE_N;render()});
-$('cl').addEventListener('click',()=>{t.value='';render();t.focus()});
-let timer;t.addEventListener('input',()=>{clearTimeout(timer);timer=setTimeout(render,120)});
-n.addEventListener('input',render);
-let lastW=0;const ro=new ResizeObserver(en=>{const w=Math.round(en[0].contentRect.width);if(w!==lastW){lastW=w;render()}});ro.observe(pages.parentElement);
-
 const HK='sheet-history';
 const hload=()=>{try{return JSON.parse(store.get(HK)||'[]')}catch(e){return[]}};
-const hsave=a=>store.set(HK,JSON.stringify(a.slice(0,30)));
+const hput=a=>store.set(HK,JSON.stringify(a.slice(0,50)));
+let cur={id:null,base:t.value};
+const dirty=()=>t.value.trim()!==''&&t.value!==cur.base;
+function save(st){
+  render();
+  const a=hload();let x=cur.id?a.find(e=>e.id===cur.id):null;
+  if(!x){if(!dirty()&&st!=='done')return;if(!t.value.trim())return;x={id:Date.now().toString(36)+Math.random().toString(36).slice(2,6)};a.unshift(x)}
+  else{a.splice(a.indexOf(x),1);a.unshift(x)}
+  const changed=x.text!==t.value;
+  Object.assign(x,{t:Date.now(),mode,n:+n.value,text:t.value,lines:LAST?LAST.used:0});
+  x.st=st==='done'?'done':(changed||!x.st?'todo':x.st);
+  cur.id=x.id;hput(a);hrender();
+}
+function finish(){if(dirty())save('todo');}
+function fresh(v){cur={id:null,base:v};}
 function hrender(){
-  const a=hload();$('hc').textContent=a.length;
-  $('hl').innerHTML=a.length?a.map((x,i)=>{const d=new Date(x.t);const ts=(d.getMonth()+1)+'/'+d.getDate()+' '+String(d.getHours()).padStart(2,'0')+':'+String(d.getMinutes()).padStart(2,'0');
-    const pv=x.text.replace(/\s+/g,' ').trim().slice(0,40);
-    return '<li><span class="m">'+ts+' · '+(x.mode==='n'?'名詞解釋':'申論題')+' · '+x.lines+' 行</span><span class="p">'+esc(pv)+'</span><span class="a"><button data-ld="'+i+'">載入</button><button data-rm="'+i+'" aria-label="刪除">刪除</button></span></li>'}).join(''):'<li class="e" style="display:block;border:0;background:none">還沒有紀錄。按「存入歷史」或「一鍵複製」就會存一筆。</li>';
+  const a=hload(),todo=a.filter(x=>x.st!=='done').length;
+  $('hc').textContent=a.length?(todo?todo+' 筆未反饋':'全部已反饋'):'0';
+  $('hc').style.color=todo?'var(--warn)':'';
+  $('hl').innerHTML=a.length?a.map(x=>{const d=new Date(x.t);const ts=(d.getMonth()+1)+'/'+d.getDate()+' '+String(d.getHours()).padStart(2,'0')+':'+String(d.getMinutes()).padStart(2,'0');
+    const pv=x.text.replace(/\s+/g,' ').trim().slice(0,40);const dn=x.st==='done';
+    return '<li class="'+(dn?'done':'todo')+'"><span class="m"><span class="bd '+(dn?'done':'todo')+'">'+(dn?'已反饋':'未反饋')+'</span>'+ts+' · '+(x.mode==='n'?'名詞解釋':'申論題')+' · '+x.lines+' 行</span><span class="p">'+esc(pv)+'</span><span class="a"><button data-ld="'+x.id+'">載入</button><button data-cp="'+x.id+'">複製</button><button data-rm="'+x.id+'" aria-label="刪除">刪除</button></span></li>'}).join(''):'<li class="e" style="display:block;border:0;background:none">還沒有紀錄。</li>';
 }
-function hadd(){
-  if(!t.value.trim())return false;
-  const a=hload();
-  if(a[0]&&a[0].text===t.value&&a[0].mode===mode)return true;
-  a.unshift({t:Date.now(),mode,n:+n.value,text:t.value,lines:LAST?LAST.used:0});hsave(a);hrender();return true;
-}
-$('hl').addEventListener('click',e=>{
-  const b=e.target.closest('button');if(!b)return;const a=hload();
-  if(b.dataset.ld!==undefined){const x=a[+b.dataset.ld];if(!x)return;setMode(x.mode);t.value=x.text;n.value=x.n;render();window.scrollTo({top:0,behavior:'smooth'})}
-  if(b.dataset.rm!==undefined){a.splice(+b.dataset.rm,1);hsave(a);hrender()}
-});
-function flash(b,msg){const o=b.dataset.o||b.textContent;b.dataset.o=o;b.textContent=msg;clearTimeout(b._t);b._t=setTimeout(()=>{b.textContent=o},1800)}
-$('sv').addEventListener('click',e=>{render();flash(e.currentTarget,hadd()?'已存入 ✓':'沒有內容')});
-function report(){
-  if(!LAST)return '';
-  const L=LAST;let o='【國考答案紙排版】'+(mode==='n'?'名詞解釋':'申論題')+'｜每行 '+L.N+' 格｜共 '+L.used+' 行，'+L.P+' 頁（最後一頁剩 '+L.left+' 行）｜'+L.note+'\n';
-  for(let i=0;i<L.used;i++){
-    if(i%PER===0)o+='── 第 '+(i/PER+1)+' 頁 ──\n';
-    const r=L.rows[i],sg=r.segs[0];
-    const tx=' '.repeat(0)+'　'.repeat(Math.round(sg.ind))+sg.ch.map(c=>typeof c==='object'?c.lb:c).join('');
-    o+=String(i+1).padStart(2,'0')+'｜'+(r.qn||'　').padEnd(2,'　')+'｜'+tx+'\n';
-  }
-  return o+'── 原文 ──\n'+t.value.trim()+'\n';
-}
-$('cp').addEventListener('click',async e=>{
-  render();const b=e.currentTarget,txt=report();
-  if(!txt){flash(b,'沒有內容可複製');return}
-  let ok=false;
-  try{await navigator.clipboard.writeText(txt);ok=true}catch(err){
+async function copyText(txt){
+  try{await navigator.clipboard.writeText(txt);return true}catch(err){
     const ta=document.createElement('textarea');ta.value=txt;ta.style.position='absolute';ta.style.left='-9999px';document.body.appendChild(ta);ta.select();
-    try{ok=document.execCommand('copy')}catch(e2){}ta.remove();
-  }
-  hadd();flash(b,ok?'已複製 ✓ 貼給 Claude 就能反饋':'複製失敗，請手動選取');
+    let ok=false;try{ok=document.execCommand('copy')}catch(e2){}ta.remove();return ok}
+}
+function flash(b,msg){const o=b.dataset.o||b.textContent;b.dataset.o=o;b.textContent=msg;clearTimeout(b._t);b._t=setTimeout(()=>{b.textContent=o},1800)}
+
+function setMode(m,keep){
+  if(!keep)finish();
+  mode=m;$('mE').setAttribute('aria-pressed',m==='e');$('mN').setAttribute('aria-pressed',m==='n');
+  if(!keep){const saved=store.get('sheet-text-'+m);t.value=saved!==null?saved:(m==='e'?SAMPLE_E:SAMPLE_N);fresh(t.value)}
+  n.value=store.get('sheet-n-'+m)||(m==='e'?19:22);render();
+}
+$('mE').addEventListener('click',()=>{if(mode!=='e')setMode('e')});
+$('mN').addEventListener('click',()=>{if(mode!=='n')setMode('n')});
+$('ex').addEventListener('click',()=>{finish();t.value=mode==='e'?SAMPLE_E:SAMPLE_N;fresh(t.value);render()});
+function needFb(){if(!t.value.trim())return false;if(dirty())return true;if(cur.id){const x=hload().find(v=>v.id===cur.id);return !!x&&x.st!=='done'}return false}
+function doClear(msg){const had=dirty();finish();t.value='';fresh('');render();t.focus();flash($('cl'),msg||(had?'已存入歷史':'已清空'))}
+const dlg=$('dlg');const closeDlg=()=>{dlg.hidden=true;$('cl').focus()};
+$('cl').addEventListener('click',()=>{if(!t.value.trim()){doClear();return}
+  const nf=needFb();$('dlgT').textContent=nf?'還沒反饋回筆記':'確定清空？';
+  $('dlgP').textContent=nf?'這份擬答修改過，但還沒按「一鍵複製」貼回你的筆記。確定要清空嗎？':'清空前，確認已經貼回你的筆記了嗎？';
+  $('dGo').textContent=nf?'仍要清空（存為未反饋）':'直接清空';
+  $('dlgT').style.color=nf?'var(--warn)':'var(--ink)';
+  dlg.hidden=false;$('dCp').focus()});
+$('dNo').addEventListener('click',closeDlg);
+dlg.addEventListener('click',e=>{if(e.target===dlg)closeDlg()});
+document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!dlg.hidden)closeDlg()});
+$('dGo').addEventListener('click',()=>{const nf=needFb();dlg.hidden=true;doClear(nf?'已存為未反饋':'已清空')});
+$('dCp').addEventListener('click',async()=>{const ok=await copyText(t.value);dlg.hidden=true;if(ok){if(dirty()||cur.id)save('done');doClear('已複製並清空')}else flash($('cl'),'複製失敗，未清空')});
+let pasteNew=false;
+t.addEventListener('paste',()=>{const all=t.selectionStart===0&&t.selectionEnd===t.value.length;if(all||!t.value.trim()){finish();pasteNew=true}});
+let timer,atimer;t.addEventListener('input',()=>{
+  if(pasteNew){pasteNew=false;fresh(t.value)}
+  clearTimeout(timer);timer=setTimeout(render,120);
+  clearTimeout(atimer);atimer=setTimeout(()=>{if(dirty())save('todo')},2500);
+});
+n.addEventListener('input',render);
+let lastW=0;const ro=new ResizeObserver(en=>{const w=Math.round(en[0].contentRect.width);if(w!==lastW){lastW=w;render()}});ro.observe(pages.parentElement);
+addEventListener('pagehide',finish);
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='hidden')finish()});
+
+$('cp').addEventListener('click',async e=>{
+  const b=e.currentTarget;if(!t.value.trim()){flash(b,'沒有內容可複製');return}
+  const ok=await copyText(t.value);
+  if(!ok){flash(b,'複製失敗，請手動選取');return}
+  if(dirty()||cur.id){save('done');cur.base=t.value;flash(b,'已複製 ✓ 已標記反饋')}
+  else flash(b,'已複製 ✓（未修改，不存紀錄）');
+});
+$('hl').addEventListener('click',async e=>{
+  const b=e.target.closest('button');if(!b)return;const a=hload();
+  const id=b.dataset.ld||b.dataset.cp||b.dataset.rm;const x=a.find(v=>v.id===id);if(!x)return;
+  if(b.dataset.ld){finish();t.value=x.text;cur={id:x.id,base:x.text};setMode(x.mode,true);n.value=x.n;render();window.scrollTo({top:0,behavior:'smooth'})}
+  if(b.dataset.cp){if(await copyText(x.text)){x.st='done';hput(a);hrender()}}
+  if(b.dataset.rm){a.splice(a.indexOf(x),1);hput(a);if(cur.id===id)cur.id=null;hrender()}
 });
 hrender();
 setMode('e');
